@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -50,7 +51,7 @@ class StitchMathTest {
     private fun photograph(ox: Int, oy: Int, brightness: Float = 1f) = IntArray(w * h) { i ->
         val px = i % w + 0.5f - w / 2f
         val py = i / w + 0.5f - h / 2f
-        val theta = kotlin.math.atan(px / geo.focalPx)
+        val theta = atan(px / geo.focalPx)
         val u = theta * geo.focalPx + w / 2f + ox
         val v = py * cos(theta) + h / 2f + oy
         val g = (scene(u, v) * brightness).roundToInt().coerceIn(0, 255)
@@ -89,6 +90,31 @@ class StitchMathTest {
         for (dx in listOf(390, -390)) {
             val r = align(a, warp(photograph(dx, 9)), null)
             assertTrue("$dx -> $r", abs(r.dx - dx) <= 1 && abs(r.dy - 9) <= 1)
+        }
+    }
+
+    /** Kaba ölçekte ayrıntısı az, pürüzsüz sahne: kaba tahmin birkaç piksel şaşabilir. */
+    @Test
+    fun `kaba arama yanilsa da inceltme dogru kaymaya ulasir`() {
+        val small = CylinderGeometry(480, 640, 480f)
+        fun frame(offset: Int): GrayPyramid {
+            val photo = IntArray(480 * 640) {
+                val theta = atan((it % 480 + 0.5f - 240f) / 480f)
+                val u = theta * 480f + 240f + offset
+                val v = (it / 480 + 0.5f - 320f) * cos(theta) + 320f
+                val r = 128 + 50 * sin(u / 17 + 2 * sin(v / 41)) + 40 * sin(v / 23 + u * u / 60000)
+                val g = 128 + 60 * cos(u / 29 - v / 13) + 30 * sin((u + 2 * v) / 71)
+                val b = 40 + 170 * v / 640
+                fun c(x: Float) = x.roundToInt().coerceIn(1, 255)
+                (0xFF shl 24) or (c(r) shl 16) or (c(g) shl 8) or c(b)
+            }
+            val warped = IntArray(480 * 640).also { CpuWarp.warpRows(photo, small, 0, 640, it) }
+            return GrayPyramid(GrayImage(480, 640, ByteArray(480 * 640) { GrayImage.luminance(warped[it]) }))
+        }
+        for (offset in listOf(0, 250)) for (expected in listOf(235, 250, 265)) {
+            val r = runBlocking { FrameAligner.align(frame(offset), frame(offset + 250), expected) }
+            println("SMALL $offset/$expected -> $r")
+            assertTrue("$offset/$expected -> $r", abs(r.dx - 250) <= 1 && abs(r.dy) <= 1)
         }
     }
 

@@ -108,7 +108,7 @@ class StitchDeviceTest {
                 scene(left + i % pano.width + 0.5f, top + i / pano.width + 0.5f)
             }
             val error = meanError(pixels(pano), expected)
-            assertTrue("$run. panorama hatası $error", error < 6.0)
+            assertTrue("$run. panorama hatası $error", error < 2.5)
         }
     }
 

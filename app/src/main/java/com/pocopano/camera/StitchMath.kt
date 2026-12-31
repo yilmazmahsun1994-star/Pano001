@@ -113,12 +113,13 @@ object FrameAligner {
     private const val MAX_DY_FRACTION = 0.08f
     private const val YAW_TOLERANCE_FRACTION = 0.15f
     private const val MIN_OVERLAP_FRACTION = 0.15f
+    private const val MAX_REFINE_STEPS = 8
 
     private class Match(val dx: Int, val dy: Int, val score: Double, val gain: Float)
 
     /**
      * Ortalaması çıkarılmış normalize korelasyon (NCC) ile 1/8 ölçekte arar, sonra sonucu
-     * 1/4, 1/2 ve tam çözünürlükte ±2 piksel içinde inceltir (sonuç 1 piksel hassasiyetindedir).
+     * 1/4, 1/2 ve tam çözünürlükte adım adım inceltir (sonuç 1 piksel hassasiyetindedir).
      *
      * @param expectedDx jiroskoptan hesaplanan beklenen yatay kayma; sensör yoksa null.
      */
@@ -136,18 +137,27 @@ object FrameAligner {
             -limit..limit
         }
 
-        var best = searchParallel(l, r, dxRange, -maxDy..maxDy, stride = 3)
+        var best = searchParallel(l, r, dxRange, -maxDy..maxDy, stride = (l.width / 128).coerceAtLeast(1))
             ?: return Alignment(expectedDx ?: 0, 0, -1.0, 1f)
         val gain = best.gain
         for (level in top - 1 downTo 0) {
-            val cx = best.dx * 2
-            val cy = best.dy * 2
-            best = searchParallel(
-                left.levels[level], right.levels[level], cx - 2..cx + 2, cy - 2..cy + 2,
-                stride = (12 shr level).coerceAtLeast(3)
-            ) ?: Match(cx, cy, best.score, gain)
+            best = refine(left.levels[level], right.levels[level], best, stride = (12 shr level).coerceAtLeast(3))
         }
         return Alignment(best.dx, best.dy, best.score, gain)
+    }
+
+    /** Bir üst ölçekteki sonucu ±2 pencerede inceltir; en iyi nokta pencere kenarındaysa pencereyi taşır. */
+    private suspend fun refine(l: GrayImage, r: GrayImage, coarse: Match, stride: Int): Match {
+        var cx = coarse.dx * 2
+        var cy = coarse.dy * 2
+        var best = Match(cx, cy, coarse.score, coarse.gain)
+        repeat(MAX_REFINE_STEPS) {
+            best = searchParallel(l, r, cx - 2..cx + 2, cy - 2..cy + 2, stride) ?: return best
+            if (abs(best.dx - cx) < 2 && abs(best.dy - cy) < 2) return best
+            cx = best.dx
+            cy = best.dy
+        }
+        return best
     }
 
     private suspend fun searchParallel(
