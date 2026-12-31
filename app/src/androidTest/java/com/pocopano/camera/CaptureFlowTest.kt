@@ -23,10 +23,12 @@ class CaptureFlowTest {
     // Yazılımla çalışan emülatörlerde: -e timeoutSec 900
     private val timeoutMs = (InstrumentationRegistry.getArguments().getString("timeoutSec") ?: "60").toLong() * 1000
     private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var activity: MainActivity
 
     private fun <T> view(id: Int, read: (View) -> T): T {
         var result: T? = null
-        scenario.onActivity { result = read(it.findViewById(id)) }
+        // onActivity() ana iş parçacığının boşalmasını bekler; canlı önizlemede bu hiç olmayabilir.
+        instrumentation.runOnMainSync { result = read(activity.findViewById(id)) }
         @Suppress("UNCHECKED_CAST")
         return result as T
     }
@@ -59,6 +61,7 @@ class CaptureFlowTest {
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
         val before = savedImages()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario.onActivity { activity = it }
         waitFor("kamera") { text(R.id.tvResolution).contains("MP") }
 
         click(R.id.btnCapture)

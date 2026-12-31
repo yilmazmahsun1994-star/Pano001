@@ -239,3 +239,27 @@ class SensorMathTest {
         assertEquals(28f, c.sweepDeg(), 0.01f)
     }
 }
+
+class ShotMatcherTest {
+    private val matched = ArrayList<Pair<String, Int>>()
+    private val matcher = ShotMatcher<String> { shot, jpeg -> matched += shot to jpeg[0].toInt() }
+
+    @Test
+    fun `gelis sirasi ne olursa olsun kareler dogru eslesir`() {
+        matcher.onStarted(10, "a")
+        matcher.onImage(20, byteArrayOf(2)) // b'nin JPEG'i kendi bildiriminden önce geldi
+        assertEquals(emptyList<Any>(), matched)
+        matcher.onStarted(20, "b")
+        matcher.onImage(10, byteArrayOf(1))
+        assertEquals(listOf("b" to 2, "a" to 1), matched)
+    }
+
+    @Test
+    fun `basarisiz kare sonrakini etkilemez`() {
+        matcher.onStarted(10, "a")
+        matcher.onFailed(10)
+        matcher.onStarted(20, "b")
+        matcher.onImage(20, byteArrayOf(2))
+        assertEquals(listOf("b" to 2), matched)
+    }
+}

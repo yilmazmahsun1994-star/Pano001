@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
     private var panoramaToken = 0
     private var pendingCaptures = 0
     private var lastCaptureMs = 0L
+    private var lastGuide = ""
     private var preferHeic = true
     private var frameSize: Size? = null
     private var focalNormalized = CylinderGeometry.DEFAULT_FOCAL_NORMALIZED
@@ -189,7 +190,7 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
         if (state != State.RECORDING) return
         val outside = sensorTracker.coverage.outsideDeg()
         val tilted = abs(pose.pitchDeg) > MAX_TILT_DEG || abs(pose.rollDeg) > MAX_TILT_DEG
-        binding.tvGuideStatus.text = when {
+        val guide = when {
             sensorTracker.coverage.sweepDeg() + stepAngleDeg > 360f -> "Tam tur tamamlandı. Birleştir'e dokunun."
             capturedFrames.size + pendingCaptures >= MAX_FRAMES -> "En fazla kareye ulaşıldı. Birleştir'e dokunun."
             else -> {
@@ -198,9 +199,14 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
                 ) {
                     captureFrame()
                 }
-                "Yavaşça sağa veya sola çevirin • ${"%.0f".format(abs(outside))}° / ${stepAngleDeg.roundToInt()}°" +
+                "Yavaşça sağa veya sola çevirin • ${abs(outside).roundToInt()}° / ${stepAngleDeg.roundToInt()}°" +
                     if (tilted) " (Düz tutun!)" else ""
             }
+        }
+        // Saniyede ~50 sensör olayı gelir; metin değişmediyse ekranı yeniden ölçtürme.
+        if (guide != lastGuide) {
+            lastGuide = guide
+            binding.tvGuideStatus.text = guide
         }
     }
 
@@ -215,6 +221,7 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
         }
         clearFrames()
         state = State.RECORDING
+        lastGuide = ""
         camera.setLocked(true)
         updateUi()
         binding.tvGuideStatus.text = if (sensorTracker.isAvailable) {

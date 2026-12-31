@@ -22,6 +22,34 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * JPEG ile çekim bilgisini sensör zaman damgasıyla eşleştirir. Android ikisinin geliş sırasını
+ * garanti etmez: yoğun anlarda JPEG, onCaptureStarted'dan önce gelebilir.
+ */
+class ShotMatcher<S>(private val onMatched: (S, ByteArray) -> Unit) {
+    private val shots = HashMap<Long, S>()
+    private val images = HashMap<Long, ByteArray>()
+
+    fun onStarted(timestamp: Long, shot: S) {
+        val image = images.remove(timestamp)
+        if (image != null) onMatched(shot, image) else shots[timestamp] = shot
+    }
+
+    fun onImage(timestamp: Long, image: ByteArray) {
+        val shot = shots.remove(timestamp)
+        if (shot != null) onMatched(shot, image) else images[timestamp] = image
+    }
+
+    fun onFailed(timestamp: Long) {
+        shots.remove(timestamp)
+    }
+
+    fun clear() {
+        shots.clear()
+        images.clear()
+    }
+}
+
+/**
  * Tüm kamera durumu tek bir arka plan iş parçacığında ([handler]) tutulur; genel fonksiyonlar
  * yalnızca oraya iş bırakır. Böylece aç/kapat/çek çağrıları birbiriyle yarışmaz.
  * Geri çağrılar da bu iş parçacığından gelir.
@@ -71,8 +99,7 @@ class Camera2Controller(
     private var supportsContinuousAf = false
     private var locked = false
 
-    /** Pozlaması başlamış, JPEG'i henüz gelmemiş kareler (anahtar: sensör zaman damgası). */
-    private val exposedShots = LinkedHashMap<Long, Shot>()
+    private val shots = ShotMatcher<Shot> { shot, jpeg -> listener.onFrameCaptured(shot.token, jpeg, shot.yawDeg) }
 
     fun open(texture: SurfaceTexture) {
         handler.post {
@@ -134,11 +161,13 @@ class Camera2Controller(
 
     private inner class StillCallback(private val token: Int) : CameraCaptureSession.CaptureCallback() {
         private var failed = false
+        private var startedAt: Long? = null
 
         override fun onCaptureStarted(
             session: CameraCaptureSession, request: CaptureRequest, timestamp: Long, frameNumber: Long
         ) {
-            exposedShots[timestamp] = Shot(token, yawProvider())
+            startedAt = timestamp
+            shots.onStarted(timestamp, Shot(token, yawProvider()))
         }
 
         override fun onCaptureFailed(
@@ -153,7 +182,7 @@ class Camera2Controller(
             if (failed) return
             Log.w(TAG, "Kare başarısız: $reason")
             failed = true
-            exposedShots.values.firstOrNull { it.token == token }?.let { exposedShots.values.remove(it) }
+            startedAt?.let(shots::onFailed)
             listener.onCaptureFailed(token)
         }
     }
@@ -293,21 +322,20 @@ class Camera2Controller(
             Log.w(TAG, "Görüntü alınamadı", e)
             null
         } ?: return
-        val shot: Shot?
+        val timestamp: Long
         val bytes: ByteArray
         image.use {
-            shot = exposedShots.remove(it.timestamp)
-                ?: exposedShots.keys.firstOrNull()?.let { oldest -> exposedShots.remove(oldest) }
+            timestamp = it.timestamp
             val buffer = it.planes[0].buffer
             bytes = ByteArray(buffer.remaining())
             buffer.get(bytes)
         }
-        if (shot != null) listener.onFrameCaptured(shot.token, bytes, shot.yawDeg)
+        shots.onImage(timestamp, bytes)
     }
 
     private fun closeCamera() {
         wantOpen = false
-        exposedShots.clear()
+        shots.clear()
         try {
             session?.close()
             device?.close()
