@@ -2,6 +2,9 @@
 
 **Hedef Donanım:** Poco X7 Pro (MediaTek Dimensity 8400, 12 GB RAM, Mali-G720 MC7) • Android 10+
 
+## İndirme
+[ProPano-v1.1.0.apk](release/ProPano-v1.1.0.apk) (debug anahtarıyla imzalı; başka bir derleme yüklüyse önce kaldırın)
+
 ## Özellikler
 - **13 MP kareler:** Camera2 ile her kare, 3072×4096'ya en yakın 4:3 sensör çözünürlüğünde JPEG (%98) olarak yakalanır.
 - **AE/AWB/AF kilidi:** Panorama başladığında pozlama, beyaz dengesi ve odak kilitlenir. Kalan parlaklık farkı kare kare ölçülüp dengelenir.
