@@ -33,6 +33,7 @@ class Camera2Controller(
     private val listener: Listener
 ) {
     interface Listener {
+        /** Oturum kuruldu; [capture] artık çağrılabilir. */
         fun onCameraReady(size: Size, focalNormalized: Float)
         /** [token], kareyi isteyen [capture] çağrısına verilen değerdir. */
         fun onFrameCaptured(token: Int, jpeg: ByteArray, yawDeg: Float?)
@@ -64,6 +65,8 @@ class Camera2Controller(
     private var previewSurface: Surface? = null
     private var previewBuilder: CaptureRequest.Builder? = null
     private var previewSize = Size(1440, 1080)
+    private var captureSize = Size(4096, 3072)
+    private var focalNormalized = CylinderGeometry.DEFAULT_FOCAL_NORMALIZED
     private var sensorOrientation = 90
     private var supportsContinuousAf = false
     private var locked = false
@@ -108,6 +111,7 @@ class Camera2Controller(
             val activeSession = session
             val reader = imageReader
             if (camera == null || activeSession == null || reader == null) {
+                Log.w(TAG, "Kamera hazır değilken kare istendi")
                 listener.onCaptureFailed(token)
                 return@post
             }
@@ -139,14 +143,15 @@ class Camera2Controller(
 
         override fun onCaptureFailed(
             session: CameraCaptureSession, request: CaptureRequest, failure: CaptureFailure
-        ) = fail()
+        ) = fail("sebep ${failure.reason}")
 
         override fun onCaptureBufferLost(
             session: CameraCaptureSession, request: CaptureRequest, target: Surface, frameNumber: Long
-        ) = fail()
+        ) = fail("tampon kayboldu")
 
-        private fun fail() {
+        private fun fail(reason: String) {
             if (failed) return
+            Log.w(TAG, "Kare başarısız: $reason")
             failed = true
             exposedShots.values.firstOrNull { it.token == token }?.let { exposedShots.values.remove(it) }
             listener.onCaptureFailed(token)
@@ -164,6 +169,8 @@ class Camera2Controller(
             // Kareler JPEG olarak alınır. HEIC akışı hem ek bir kayıplı sıkıştırma turu getirir hem de
             // döndürme bilgisi cihaza göre değişir; HEIC yalnızca sonuç dosyası için kullanılır.
             val size = pickCaptureSize(map) ?: return listener.onError("Uygun yüksek çözünürlük bulunamadı.")
+            captureSize = size
+            focalNormalized = focalNormalized(chars, size)
             previewSize = pickPreviewSize(map, size)
             sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             supportsContinuousAf = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
@@ -175,7 +182,6 @@ class Camera2Controller(
 
             opening = true
             cameraManager.openCamera(cameraId, deviceCallback, handler)
-            listener.onCameraReady(size, focalNormalized(chars, size))
         } catch (e: Exception) {
             opening = false
             Log.e(TAG, "Kamera açılamadı", e)
@@ -235,6 +241,8 @@ class Camera2Controller(
                         if (device !== camera) return
                         session = configured
                         applyPreviewRequest(focusTrigger = locked)
+                        Log.i(TAG, "Kamera hazır: kare $captureSize, önizleme $previewSize, odak $focalNormalized")
+                        listener.onCameraReady(captureSize, focalNormalized)
                     }
 
                     override fun onConfigureFailed(configured: CameraCaptureSession) {

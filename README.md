@@ -38,4 +38,4 @@ Yakın nesnelerde (yaklaşık 1–2 m) paralaks nedeniyle birleşim izi kalabili
 
 ## Testler
 - `./gradlew testDebugUnitTest`: hizalama, harmanlama ve sensör matematiği (cihaz gerekmez).
-- `./gradlew connectedDebugAndroidTest`: GPU, EXIF, uçtan uca birleştirme ve galeri kaydı (telefon veya emülatör gerekir).
+- `./gradlew connectedDebugAndroidTest`: GPU, EXIF, uçtan uca birleştirme, galeri kaydı ve gerçek kamerayla çekim akışı (telefon veya emülatör gerekir).

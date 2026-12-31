@@ -177,6 +177,8 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
         // Çekilemeyen açı kapsanmış sayılmasın; otomatik çekim orayı yeniden denesin.
         sensorTracker.coverage.resetTo(capturedFrames.mapNotNull { it.yawDeg })
         toast("Kare yakalanamadı, tekrar deneyin.")
+        // İlk kare yoksa otomatik çekimin referans açısı da yoktur; başlangıca dön.
+        if (state == State.RECORDING && capturedFrames.isEmpty() && pendingCaptures == 0) resetPanorama()
     }
 
     override fun onError(message: String) = runOnUiThread { toast(message) }
