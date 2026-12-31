@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">ProPano 13MP</string>
+    <string name="app_name">Pano001</string>
+    <string name="open_settings">Panorama uygulama ayarlarını aç</string>
+    <string name="settings_button">Ayarlar</string>
 </resources>

@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.params.StreamConfigurationMap
 import android.media.ImageReader
 import android.os.Handler
@@ -62,7 +63,9 @@ class Camera2Controller(
 ) {
     interface Listener {
         /** Oturum kuruldu; [capture] artık çağrılabilir. */
-        fun onCameraReady(size: Size, focalNormalized: Float)
+        fun onCameraReady(size: Size, previewSize: Size, sensorOrientation: Int, focalNormalized: Float)
+        /** Pozlama/odak kararlı; ilk panorama karesi artık çekilebilir. */
+        fun onCameraLocked()
         /** [token], kareyi isteyen [capture] çağrısına verilen değerdir. */
         fun onFrameCaptured(token: Int, jpeg: ByteArray, yawDeg: Float?)
         fun onCaptureFailed(token: Int)
@@ -96,8 +99,33 @@ class Camera2Controller(
     private var captureSize = Size(4096, 3072)
     private var focalNormalized = CylinderGeometry.DEFAULT_FOCAL_NORMALIZED
     private var sensorOrientation = 90
+    private var supportsAutoAf = false
     private var supportsContinuousAf = false
     private var locked = false
+    private var lockCallbackPending = false
+
+    private val lockTimeout = Runnable {
+        completeLock()
+    }
+
+    private val previewCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: android.hardware.camera2.TotalCaptureResult
+        ) {
+            if (!lockCallbackPending) return
+            val aeState = result.get(CaptureResult.CONTROL_AE_STATE)
+            val afState = result.get(CaptureResult.CONTROL_AF_STATE)
+            val exposureReady = aeState == null || aeState == CaptureResult.CONTROL_AE_STATE_CONVERGED
+            val focusReady = !supportsAutoAf && !supportsContinuousAf ||
+                afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED ||
+                afState == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
+            if (exposureReady && focusReady) {
+                completeLock()
+            }
+        }
+    }
 
     private val shots = ShotMatcher<Shot> { shot, jpeg -> listener.onFrameCaptured(shot.token, jpeg, shot.yawDeg) }
 
@@ -127,9 +155,21 @@ class Camera2Controller(
     /** Pozlama, beyaz dengesi ve odağı kilitler ki kareler arasında parlaklık/renk/ölçek farkı olmasın. */
     fun setLocked(value: Boolean) {
         handler.post {
-            locked = value
+            handler.removeCallbacks(lockTimeout)
+            lockCallbackPending = value
+            if (!value) locked = false
             applyPreviewRequest(focusTrigger = true)
+            if (value && lockCallbackPending) handler.postDelayed(lockTimeout, 1_500)
         }
+    }
+
+    private fun completeLock() {
+        if (!lockCallbackPending) return
+        locked = true
+        lockCallbackPending = false
+        handler.removeCallbacks(lockTimeout)
+        applyPreviewRequest(focusTrigger = false)
+        listener.onCameraLocked()
     }
 
     fun capture(token: Int) {
@@ -202,8 +242,9 @@ class Camera2Controller(
             focalNormalized = focalNormalized(chars, size)
             previewSize = pickPreviewSize(map, size)
             sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            supportsContinuousAf = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
-                ?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) == true
+            val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES).orEmpty()
+            supportsAutoAf = afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)
+            supportsContinuousAf = afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
 
             imageReader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, MAX_IMAGES).apply {
                 setOnImageAvailableListener(::onImageAvailable, handler)
@@ -271,7 +312,7 @@ class Camera2Controller(
                         session = configured
                         applyPreviewRequest(focusTrigger = locked)
                         Log.i(TAG, "Kamera hazır: kare $captureSize, önizleme $previewSize, odak $focalNormalized")
-                        listener.onCameraReady(captureSize, focalNormalized)
+                        listener.onCameraReady(captureSize, previewSize, sensorOrientation, focalNormalized)
                     }
 
                     override fun onConfigureFailed(configured: CameraCaptureSession) {
@@ -291,7 +332,13 @@ class Camera2Controller(
         builder.set(CaptureRequest.CONTROL_AE_LOCK, locked)
         builder.set(CaptureRequest.CONTROL_AWB_LOCK, locked)
         if (supportsContinuousAf) {
-            builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            builder.set(
+                CaptureRequest.CONTROL_AF_MODE,
+                if ((locked || lockCallbackPending) && supportsAutoAf) CaptureRequest.CONTROL_AF_MODE_AUTO
+                else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+            )
+        } else if (supportsAutoAf) {
+            builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
         }
     }
 
@@ -300,15 +347,16 @@ class Camera2Controller(
         val builder = previewBuilder ?: return
         try {
             applyCommonSettings(builder)
-            if (focusTrigger && supportsContinuousAf) {
+            if (focusTrigger && (supportsContinuousAf || supportsAutoAf)) {
                 builder.set(
                     CaptureRequest.CONTROL_AF_TRIGGER,
-                    if (locked) CaptureRequest.CONTROL_AF_TRIGGER_START else CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+                    if (locked || lockCallbackPending) CaptureRequest.CONTROL_AF_TRIGGER_START
+                    else CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
                 )
                 activeSession.capture(builder.build(), null, handler)
                 builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
             }
-            activeSession.setRepeatingRequest(builder.build(), null, handler)
+            activeSession.setRepeatingRequest(builder.build(), previewCallback, handler)
         } catch (e: Exception) {
             Log.w(TAG, "Önizleme isteği uygulanamadı", e)
         }
@@ -335,6 +383,8 @@ class Camera2Controller(
 
     private fun closeCamera() {
         wantOpen = false
+        lockCallbackPending = false
+        handler.removeCallbacks(lockTimeout)
         shots.clear()
         try {
             session?.close()

@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Pano001 APK
 
 on:
   push:
@@ -31,5 +31,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PocoX7ProPano-debug-apk
+          name: Pano001-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk

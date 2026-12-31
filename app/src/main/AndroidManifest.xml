@@ -15,7 +15,7 @@
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.PocoX7ProPano">
+        android:theme="@style/Theme.Pano001">
         <activity
             android:name=".MainActivity"
             android:exported="true"

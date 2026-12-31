@@ -49,35 +49,27 @@
             android:textSize="11sp" />
 
         <TextView
-            android:id="@+id/tvFormatToggle"
+            android:id="@+id/btnSettings"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_pill"
             android:paddingHorizontal="10dp"
             android:paddingVertical="4dp"
-            android:text="Çıktı Formatı: HEIC (Yüksek Kalite)"
+            android:contentDescription="@string/open_settings"
+            android:text="@string/settings_button"
             android:textColor="@color/accent"
             android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
-    <!-- Merkez Pan Kılavuz Çizgisi -->
-    <View
-        android:id="@+id/centerLine"
-        android:layout_width="2dp"
-        android:layout_height="120dp"
-        android:background="#88FFFFFF"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <View
-        android:id="@+id/horizonLine"
-        android:layout_width="180dp"
-        android:layout_height="2dp"
-        android:background="#88FF6D00"
+    <com.pocopano.camera.PanoramaGuideView
+        android:id="@+id/panoramaGuide"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
