@@ -242,7 +242,7 @@ class Camera2Controller(
             focalNormalized = focalNormalized(chars, size)
             previewSize = pickPreviewSize(map, size)
             sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES).orEmpty()
+            val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
             supportsAutoAf = afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)
             supportsContinuousAf = afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
 
