@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity(), Camera2Controller.Listener {
 
         val maxHeapMb = Runtime.getRuntime().maxMemory() / (1024 * 1024)
         val cores = Runtime.getRuntime().availableProcessors()
-        binding.tvHardwareStats.text = "RAM Havuzu: $maxHeapMb MB • CPU: $cores Çekirdek • GPU: GLES 3.1"
+        binding.tvHardwareStats.text = "RAM Havuzu: $maxHeapMb MB • CPU: $cores Çekirdek • GPU: GLES 3"
 
         sensorTracker = SensorTracker(this, ::onPose)
         camera = Camera2Controller(this, { sensorTracker.currentYawDeg }, this)

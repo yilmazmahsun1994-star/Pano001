@@ -7,7 +7,7 @@
 - **AE/AWB/AF kilidi:** Panorama başladığında pozlama, beyaz dengesi ve odak kilitlenir. Kalan parlaklık farkı kare kare ölçülüp dengelenir.
 - **Sensör destekli otomatik çekim:** Adım açısı, kameranın gerçek görüş açısının %55'idir (~%45 örtüşme). Sağa da sola da dönebilirsiniz. *EK KARE ÇEK* ile elle de kare eklenir.
 - **Hizalama:** Jiroskop tahmini, 1/8 ölçekten tam çözünürlüğe inen normalize korelasyonla 1 piksel adımına inceltilir. Dokusuz sahnede jiroskop tahmini kullanılır.
-- **GPU:** OpenGL ES 3.1 ile silindirik projeksiyon. GPU hata verirse aynı işlem CPU'da yapılır.
+- **GPU:** OpenGL ES 3 ile silindirik projeksiyon. GPU hata verirse aynı işlem CPU'da yapılır.
 - **CPU/RAM:** Hizalama ve harmanlama tüm çekirdeklere bölünür. Sonuç 16 satırlık bantlar halinde hesaplanır; Java heap kullanımı panorama genişliğiyle patlamaz.
 - **Çıktı:** `DCIM/ProPano` klasörüne HEIC veya JPEG (%98). 16.384 pikselden geniş panoramalar ya da HEIC kodlayıcının reddettiği boyutlar otomatik olarak JPEG kaydedilir.
 

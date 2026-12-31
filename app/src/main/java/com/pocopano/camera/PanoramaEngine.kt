@@ -28,7 +28,7 @@ class CapturedFrame(val encodedBytes: ByteArray, val yawDeg: Float?)
  * yüksek çözünürlüklü panorama motoru:
  *  - RAM: Kareler disk yerine doğrudan bellekte tutulur ve işlenir.
  *  - CPU: Hizalama ve harmanlama tüm çekirdeklere bölünür.
- *  - GPU: OpenGL ES 3.1 silindirik projeksiyon (GpuWarpPipeline), hata olursa CPU yedeği.
+ *  - GPU: OpenGL ES 3 silindirik projeksiyon (GpuWarpPipeline), hata olursa CPU yedeği.
  */
 class PanoramaEngine {
 

@@ -13,7 +13,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
- * Mali-G720 MC7 GPU üzerinde OpenGL ES 3.1 offscreen EGL context kullanarak
+ * Mali-G720 MC7 GPU üzerinde OpenGL ES 3 offscreen EGL context kullanarak
  * tam çözünürlüklü 3072×4096 karelere silindirik projeksiyon (cylindrical warp)
  * uygulayan donanım hızlandırmalı işlem hattı.
  *
@@ -23,7 +23,7 @@ import java.nio.FloatBuffer
 class GpuWarpPipeline {
 
     companion object {
-        private const val VERTEX_SHADER = """#version 310 es
+        private const val VERTEX_SHADER = """#version 300 es
             layout(location = 0) in vec2 aPos;
             layout(location = 1) in vec2 aTexCoord;
             out vec2 vTexCoord;
@@ -35,7 +35,7 @@ class GpuWarpPipeline {
 
         // Silindirik projeksiyon fragment shader'ı: telefon kendi ekseninde dönerken
         // komşu karelerin yalnızca kaydırılarak üst üste oturmasını sağlar.
-        private const val FRAGMENT_SHADER = """#version 310 es
+        private const val FRAGMENT_SHADER = """#version 300 es
             precision highp float;
             in vec2 vTexCoord;
             out vec4 fragColor;
